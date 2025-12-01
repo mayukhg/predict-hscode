@@ -1,0 +1,19 @@
+{
+  "8471.30.00": {
+    "duties": {
+      "rate": 0.0,
+      "currency": "EUR"
+    },
+    "permits": [],
+    "risk_flags": [],
+    "documentation": [
+      "Commercial invoice",
+      "Packing list",
+      "EUR.1 certificate"
+    ],
+    "sources": [
+      "EU Combined Nomenclature"
+    ],
+    "last_updated": "2025-12-01T15:47:56.039215"
+  }
+}
