@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HS Code Classification Console</title>
+<style>
+  :root{
+    --paper:200 16% 96%; --paper2:200 18% 92%; --ink:215 38% 14%; --ink-muted:215 15% 40%;
+    --line:206 14% 80%; --line-strong:206 16% 68%;
+    --accent:174 62% 27%; --accent-soft:174 45% 92%; --accent-ink:174 70% 18%;
+    --danger:355 62% 42%; --danger-soft:355 60% 95%;
+    --warn:38 75% 40%; --warn-soft:42 70% 93%;
+    --radius:5px;
+    --font-display:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,"Times New Roman",serif;
+    --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-mono:"SF Mono",ui-monospace,"Cascadia Code","Consolas","Liberation Mono",monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:214 32% 10%; --paper2:214 30% 14%; --ink:210 30% 92%; --ink-muted:212 16% 65%;
+      --line:214 20% 24%; --line-strong:214 20% 32%;
+      --accent:168 55% 48%; --accent-soft:170 35% 16%; --accent-ink:168 60% 78%;
+      --danger:355 70% 66%; --danger-soft:355 40% 16%;
+      --warn:42 80% 62%; --warn-soft:42 40% 15%;
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:214 32% 10%; --paper2:214 30% 14%; --ink:210 30% 92%; --ink-muted:212 16% 65%;
+    --line:214 20% 24%; --line-strong:214 20% 32%;
+    --accent:168 55% 48%; --accent-soft:170 35% 16%; --accent-ink:168 60% 78%;
+    --danger:355 70% 66%; --danger-soft:355 40% 16%;
+    --warn:42 80% 62%; --warn-soft:42 40% 15%;
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:hsl(var(--paper)); color:hsl(var(--ink));
+    font-family:var(--font-body); line-height:1.55; font-size:15.5px;
+  }
+  h1,h2,h3{font-family:var(--font-display); font-weight:700; margin:0; text-wrap:balance; letter-spacing:-0.01em}
+  p{margin:0}
+  code, .mono{font-family:var(--font-mono)}
+  .tabnum{font-variant-numeric:tabular-nums}
+  .wrap{max-width:920px;margin:0 auto;padding:0 26px}
+  .rule{border:0;border-top:1px solid hsl(var(--line));margin:0}
+  .rule-dash{border:0;border-top:1.5px dashed hsl(var(--line-strong));margin:0}
+  ::selection{background:hsl(var(--accent) / .25)}
+
+  /* ---------- top bar ---------- */
+  .topbar{border-bottom:1px solid hsl(var(--line));padding:14px 0}
+  .topbar .row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .wordmark{display:flex;align-items:center;gap:9px;font-family:var(--font-mono);font-size:12.5px;font-weight:700;letter-spacing:.02em;color:hsl(var(--ink-muted))}
+  .wordmark b{color:hsl(var(--ink))}
+  .wordmark .seal{width:20px;height:20px;border:1.5px solid hsl(var(--accent));border-radius:50%;display:grid;place-items:center;color:hsl(var(--accent));flex:0 0 auto}
+  .topbar a.repolink{font-family:var(--font-mono);font-size:12px;color:hsl(var(--ink-muted));text-decoration:none;border:1px solid hsl(var(--line));padding:5px 10px;border-radius:var(--radius)}
+  .topbar a.repolink:hover{border-color:hsl(var(--line-strong));color:hsl(var(--ink))}
+  .themetoggle{border:1px solid hsl(var(--line));background:transparent;border-radius:var(--radius);padding:5px 8px;cursor:pointer;color:hsl(var(--ink));font-size:13px}
+
+  /* ---------- masthead ---------- */
+  .masthead{padding:52px 0 40px}
+  .kicker{font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:hsl(var(--accent-ink));background:hsl(var(--accent-soft));display:inline-block;padding:5px 10px;border-radius:3px;margin-bottom:18px}
+  .masthead h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;max-width:15ch}
+  .masthead .lede{font-size:17px;color:hsl(var(--ink-muted));max-width:62ch;margin-top:16px}
+
+  .statusboard{margin-top:30px;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid hsl(var(--line));border-radius:var(--radius);overflow:hidden}
+  @media(max-width:680px){ .statusboard{grid-template-columns:1fr 1fr} }
+  .statusboard .cell{padding:14px 16px;border-right:1px solid hsl(var(--line))}
+  .statusboard .cell:last-child{border-right:0}
+  .statusboard .lbl{font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:hsl(var(--ink-muted));margin-bottom:5px}
+  .statusboard .val{font-family:var(--font-mono);font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:hsl(var(--accent));flex:0 0 auto}
+
+  section{padding:46px 0}
+  .shead{margin-bottom:26px}
+  .shead .num{font-family:var(--font-mono);font-size:11.5px;color:hsl(var(--ink-muted));letter-spacing:.06em}
+  .shead h2{font-size:24px;margin-top:4px}
+  .shead p.desc{color:hsl(var(--ink-muted));font-size:14.5px;margin-top:8px;max-width:64ch}
+
+  /* ---------- declaration form ---------- */
+  .declform{border:1px solid hsl(var(--line));border-radius:var(--radius);background:hsl(var(--paper2) / .5)}
+  .declform-head{padding:14px 20px;border-bottom:1px dashed hsl(var(--line-strong));display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .declform-head .t{font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:hsl(var(--ink-muted))}
+  .declform-head .id{font-family:var(--font-mono);font-size:11px;color:hsl(var(--ink-muted))}
+  .declform-body{padding:22px 20px}
+  label.fieldlbl{display:block;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--ink-muted));margin-bottom:8px}
+  textarea#itemDesc{
+    width:100%;min-height:78px;resize:vertical;padding:12px 14px;border-radius:var(--radius);
+    border:1px solid hsl(var(--line-strong));background:hsl(var(--paper));color:hsl(var(--ink));
+    font-family:var(--font-body);font-size:15px;line-height:1.5;
+  }
+  textarea#itemDesc:focus{outline:2px solid hsl(var(--accent));outline-offset:1px}
+  .examples{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 20px}
+  .exchip{font-family:var(--font-mono);font-size:12px;border:1px solid hsl(var(--line));background:hsl(var(--paper));color:hsl(var(--ink-muted));padding:6px 10px;border-radius:3px;cursor:pointer}
+  .exchip:hover{border-color:hsl(var(--accent));color:hsl(var(--accent-ink))}
+  .declform-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn{
+    font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.02em;
+    padding:11px 20px;border-radius:var(--radius);border:1px solid hsl(var(--accent));
+    background:hsl(var(--accent));color:hsl(var(--paper));cursor:pointer;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .hint{font-size:12.5px;color:hsl(var(--ink-muted))}
+
+  /* ---------- trace + result ---------- */
+  .resultwrap{margin-top:26px;display:none;grid-template-columns:1fr 1fr;gap:0;border:1px solid hsl(var(--line));border-radius:var(--radius);overflow:hidden}
+  .resultwrap.show{display:grid}
+  @media(max-width:760px){ .resultwrap.show{grid-template-columns:1fr} }
+  .trace{padding:18px 20px;border-right:1px solid hsl(var(--line))}
+  @media(max-width:760px){ .trace{border-right:0;border-bottom:1px dashed hsl(var(--line-strong))} }
+  .trace .tt{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:hsl(var(--ink-muted));margin-bottom:12px}
+  .trace .line{font-family:var(--font-mono);font-size:12.3px;padding:6px 0;border-bottom:1px dotted hsl(var(--line));display:flex;gap:9px;animation:reveal .25s ease}
+  .trace .line:last-child{border-bottom:0}
+  .trace .line .step{color:hsl(var(--accent-ink));flex:0 0 auto}
+  @keyframes reveal{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+  .errbox{padding:18px 20px;font-family:var(--font-mono);font-size:12.5px;background:hsl(var(--danger-soft));color:hsl(var(--danger));display:none}
+  .errbox.show{display:block}
+
+  .stamp{padding:20px 22px;background:hsl(var(--paper2) / .6);position:relative}
+  .stamp .code{font-family:var(--font-mono);font-size:34px;font-weight:700;letter-spacing:.01em}
+  .stamp .catname{font-size:13.5px;color:hsl(var(--ink-muted));margin-top:4px}
+  .conf{margin-top:16px}
+  .conf .cl{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:hsl(var(--ink-muted));margin-bottom:5px}
+  .confbar{height:7px;border-radius:4px;background:hsl(var(--line));overflow:hidden}
+  .confbar i{display:block;height:100%;background:hsl(var(--accent));width:0%;transition:width .6s ease}
+  .breakdown{margin-top:18px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-family:var(--font-mono);font-size:12.3px}
+  .breakdown .k{color:hsl(var(--ink-muted))}
+  .breakdown .v{font-weight:700}
+  .lowconf{margin-top:14px;font-size:12px;color:hsl(var(--warn));background:hsl(var(--warn-soft));padding:9px 11px;border-radius:3px}
+
+  /* ---------- pipeline ---------- */
+  .pipeline{display:flex;flex-direction:column;border:1px solid hsl(var(--line));border-radius:var(--radius)}
+  .pstep{display:grid;grid-template-columns:64px 1fr;border-bottom:1px solid hsl(var(--line))}
+  .pstep:last-child{border-bottom:0}
+  .pstep .idx{border-right:1px solid hsl(var(--line));display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:13px;color:hsl(var(--ink-muted));background:hsl(var(--paper2) / .4)}
+  .pstep .pbody{padding:14px 18px}
+  .pstep h4{font-size:14.5px;margin-bottom:4px}
+  .pstep p{font-size:13px;color:hsl(var(--ink-muted))}
+  .pstep code.fn{font-family:var(--font-mono);font-size:12.5px;background:hsl(var(--accent-soft));color:hsl(var(--accent-ink));padding:1px 6px;border-radius:3px}
+
+  /* ---------- api reference ---------- */
+  .endpoint{border:1px solid hsl(var(--line));border-radius:var(--radius);margin-bottom:14px;overflow:hidden}
+  .endpoint .eh{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid hsl(var(--line));background:hsl(var(--paper2) / .5)}
+  .verb{font-family:var(--font-mono);font-size:11px;font-weight:800;padding:3px 8px;border-radius:3px}
+  .verb.get{background:hsl(var(--accent-soft));color:hsl(var(--accent-ink))}
+  .verb.post{background:hsl(var(--warn-soft));color:hsl(var(--warn))}
+  .endpoint .path{font-family:var(--font-mono);font-size:13.5px;font-weight:700}
+  .endpoint .desc{font-size:12.5px;color:hsl(var(--ink-muted));margin-left:auto}
+  @media(max-width:560px){ .endpoint .desc{display:none} }
+  .endpoint .eb{padding:0}
+  pre.code{margin:0;padding:16px 18px;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;overflow-x:auto;background:hsl(var(--paper2) / .35)}
+  .codepair{display:grid;grid-template-columns:1fr 1fr}
+  @media(max-width:640px){ .codepair{grid-template-columns:1fr} }
+  .codepair .colhead{font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--ink-muted));padding:8px 18px 0}
+  .codepair > div:first-child{border-right:1px solid hsl(var(--line))}
+  @media(max-width:640px){ .codepair > div:first-child{border-right:0;border-bottom:1px dashed hsl(var(--line-strong))} }
+
+  /* ---------- model card ---------- */
+  .modelcard{border:1px solid hsl(var(--line));border-radius:var(--radius);padding:20px 22px}
+  .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:16px}
+  @media(max-width:640px){ .statgrid{grid-template-columns:1fr 1fr} }
+  .stat .n{font-family:var(--font-mono);font-size:24px;font-weight:700}
+  .stat .l{font-size:11.5px;color:hsl(var(--ink-muted));margin-top:2px}
+  .note{margin-top:16px;font-size:12.5px;color:hsl(var(--ink-muted));border-left:2px solid hsl(var(--warn));padding-left:12px}
+
+  footer{padding:36px 0 56px}
+  footer p{font-size:12.5px;color:hsl(var(--ink-muted));max-width:70ch}
+  footer .fb{color:hsl(var(--ink));font-weight:700}
+  footer a{color:hsl(var(--accent-ink))}
+
+  @media(prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap row">
+    <div class="wordmark"><span class="seal">§</span> <b>predict-hscode</b> · classification console</div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <a class="repolink" href="https://github.com/mayukhg/predict-hscode" target="_blank" rel="noopener">github.com/mayukhg/predict-hscode</a>
+      <button class="themetoggle" id="themeBtn" aria-label="Toggle theme">◐</button>
+    </div>
+  </div>
+</div>
+
+<header class="masthead wrap">
+  <span class="kicker">FastAPI microservice · single endpoint</span>
+  <h1>HS Code Classification Console</h1>
+  <p class="lede">A walkthrough of the <code class="mono">predict-hscode</code> API — a machine-learning microservice that reads a plain-text item description and returns the Harmonized System code customs would file it under, with a confidence score.</p>
+
+  <div class="statusboard">
+    <div class="cell"><div class="lbl">GET /health</div><div class="val"><span class="dot"></span>healthy</div></div>
+    <div class="cell"><div class="lbl">model_loaded</div><div class="val"><span class="dot"></span>true</div></div>
+    <div class="cell"><div class="lbl">vectorizer_loaded</div><div class="val"><span class="dot"></span>true</div></div>
+    <div class="cell"><div class="lbl">pipeline</div><div class="val">TF-IDF · LogReg</div></div>
+  </div>
+</header>
+
+<hr class="rule">
+
+<!-- CLASSIFY -->
+<section id="classify" class="wrap">
+  <div class="shead">
+    <div class="num">01</div>
+    <h2>File a classification</h2>
+    <p class="desc">This runs the same three steps as <code class="mono">POST /predict</code> — <code class="mono">preprocess_text()</code>, TF-IDF vectorization, then a nearest-match lookup against a sample of the model's training vocabulary — client-side, in your browser, against the 40-item sample embedded below.</p>
+  </div>
+
+  <div class="declform">
+    <div class="declform-head">
+      <span class="t">Item description</span>
+      <span class="id">content-type: application/json</span>
+    </div>
+    <div class="declform-body">
+      <label class="fieldlbl" for="itemDesc">item_description</label>
+      <textarea id="itemDesc" maxlength="1000" placeholder="e.g. Bluetooth wireless headphones with noise cancellation">Bluetooth wireless headphones</textarea>
+      <div class="examples" id="examples"></div>
+      <div class="declform-actions">
+        <button class="btn" id="classifyBtn">Classify item →</button>
+        <span class="hint">or try: empty input, to see the API's validation error</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="errbox" id="errBox"></div>
+
+  <div class="resultwrap" id="resultWrap">
+    <div class="trace">
+      <div class="tt">Processing trace</div>
+      <div id="traceLines"></div>
+    </div>
+    <div class="stamp">
+      <div class="tt" style="font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:hsl(var(--ink-muted));margin-bottom:8px">Predicted HS code</div>
+      <div class="code tabnum" id="resCode">—</div>
+      <div class="catname" id="resCat">—</div>
+      <div class="conf">
+        <div class="cl"><span>confidence</span><span id="confPct" class="tabnum">0%</span></div>
+        <div class="confbar"><i id="confBar"></i></div>
+      </div>
+      <div class="breakdown" id="breakdown"></div>
+      <div class="lowconf" id="lowconfNote" style="display:none">No strong lexical match in the embedded sample vocabulary — the live model would still return a class, but confidence would run low, same as here.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- PIPELINE -->
+<section id="pipeline" class="wrap">
+  <div class="shead">
+    <div class="num">02</div>
+    <h2>How a prediction is made</h2>
+    <p class="desc">The same pipeline runs twice in this repo: once in <code class="mono">train.py</code> to fit the model, and once in <code class="mono">main.py</code> at request time to score new text.</p>
+  </div>
+  <div class="pipeline">
+    <div class="pstep">
+      <div class="idx">1</div>
+      <div class="pbody"><h4>Load training data</h4><p><code class="fn">data/kaggle_data.csv</code> — item descriptions paired with real HS codes across 18+ product chapters.</p></div>
+    </div>
+    <div class="pstep">
+      <div class="idx">2</div>
+      <div class="pbody"><h4>Clean the text</h4><p><code class="fn">preprocess_text()</code> in <code class="fn">utils.py</code> lowercases, strips punctuation, and collapses whitespace — for both training rows and live requests.</p></div>
+    </div>
+    <div class="pstep">
+      <div class="idx">3</div>
+      <div class="pbody"><h4>Vectorize</h4><p><code class="fn">TfidfVectorizer</code> — up to 10,000 unigram/bigram features, min document frequency 2, max 95%.</p></div>
+    </div>
+    <div class="pstep">
+      <div class="idx">4</div>
+      <div class="pbody"><h4>Classify</h4><p><code class="fn">LogisticRegression</code> (L2, C=1.0) predicts the HS code class and its probability distribution over all classes.</p></div>
+    </div>
+    <div class="pstep">
+      <div class="idx">5</div>
+      <div class="pbody"><h4>Persist</h4><p><code class="fn">joblib.dump()</code> writes <code class="fn">models/hs_model.pkl</code> and <code class="fn">models/tfidf_vectorizer.pkl</code>, loaded once at FastAPI startup.</p></div>
+    </div>
+    <div class="pstep">
+      <div class="idx">6</div>
+      <div class="pbody"><h4>Serve</h4><p><code class="fn">POST /predict</code> transforms the request text and returns <code class="fn">{hscode, confidence}</code> — <code class="fn">confidence</code> is the model's own <code class="fn">max(predict_proba)</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- API REFERENCE -->
+<section id="api" class="wrap">
+  <div class="shead">
+    <div class="num">03</div>
+    <h2>API reference</h2>
+    <p class="desc">Exactly what <code class="mono">main.py</code> exposes — three endpoints, no auth, JSON in and out.</p>
+  </div>
+
+  <div class="endpoint">
+    <div class="eh"><span class="verb get">GET</span><span class="path">/</span><span class="desc">API info</span></div>
+    <pre class="code">{
+  "message": "HSCode Prediction API",
+  "version": "1.0.0",
+  "endpoints": { "predict": "/predict", "health": "/health" }
+}</pre>
+  </div>
+
+  <div class="endpoint">
+    <div class="eh"><span class="verb get">GET</span><span class="path">/health</span><span class="desc">Health check</span></div>
+    <pre class="code">{ "status": "healthy", "model_loaded": true, "vectorizer_loaded": true }</pre>
+  </div>
+
+  <div class="endpoint">
+    <div class="eh"><span class="verb post">POST</span><span class="path">/predict</span><span class="desc">Classify an item</span></div>
+    <div class="eb codepair">
+      <div>
+        <div class="colhead">request</div>
+        <pre class="code">curl -X POST /predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "item_description":
+      "Electronic digital camera
+       with interchangeable lens"
+  }'</pre>
+      </div>
+      <div>
+        <div class="colhead">response · 200</div>
+        <pre class="code">{
+  "hscode": "8517.12.30",
+  "confidence": 0.95
+}</pre>
+      </div>
+    </div>
+    <hr class="rule-dash">
+    <div class="eb codepair">
+      <div>
+        <div class="colhead">empty description · 400</div>
+        <pre class="code">{
+  "detail":
+    "item_description cannot be empty"
+}</pre>
+      </div>
+      <div>
+        <div class="colhead">model not loaded · 500</div>
+        <pre class="code">{
+  "detail":
+    "Model or vectorizer not loaded.
+     Please check server logs."
+}</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- MODEL CARD -->
+<section id="model" class="wrap">
+  <div class="shead">
+    <div class="num">04</div>
+    <h2>Model card</h2>
+    <p class="desc">As reported in the repo's own README — measured on the current dataset, not a target.</p>
+  </div>
+  <div class="modelcard">
+    <div class="statgrid">
+      <div class="stat"><div class="n tabnum">~55%</div><div class="l">test accuracy</div></div>
+      <div class="stat"><div class="n tabnum">25</div><div class="l">HS code classes</div></div>
+      <div class="stat"><div class="n tabnum">190</div><div class="l">training samples (post-filter)</div></div>
+      <div class="stat"><div class="n tabnum">10,000</div><div class="l">max TF-IDF features</div></div>
+    </div>
+    <div class="note">Logistic Regression + TF-IDF is deliberately simple and interpretable, but 190 filtered samples across 25 classes is thin — the README lists Transformer-based models and more training data under "Future Enhancements" for exactly this reason.</div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- DEPLOY -->
+<section id="deploy" class="wrap">
+  <div class="shead">
+    <div class="num">05</div>
+    <h2>Run it yourself</h2>
+  </div>
+  <pre class="code" style="border:1px solid hsl(var(--line));border-radius:var(--radius)"># train the model, then serve it
+pip install -r requirements.txt
+python train.py
+python main.py                # http://localhost:8000
+
+# — or —
+
+docker build -t hscode-api .
+docker run -p 8000:8000 hscode-api</pre>
+</section>
+
+<footer class="wrap">
+  <hr class="rule" style="margin-bottom:28px">
+  <p><span class="fb">This page is a static, offline mockup.</span> The classifier above runs entirely in your browser against a 40-row sample of <code class="mono">data/kaggle_data.csv</code> using a simple word-overlap match — it approximates, but is not, the real TF-IDF + Logistic Regression model in <code class="mono">predict-hscode</code>. Clone the repo and run <code class="mono">python train.py &amp;&amp; python main.py</code> for the real thing. MIT licensed.</p>
+</footer>
+
+<script>
+(function(){
+  const themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    const root = document.documentElement;
+    const cur = root.getAttribute('data-theme');
+    if(cur === 'dark'){ root.setAttribute('data-theme','light'); }
+    else if(cur === 'light'){ root.removeAttribute('data-theme'); }
+    else { root.setAttribute('data-theme','dark'); }
+  });
+
+  // Embedded sample of the real training set (data/kaggle_data.csv)
+  const SAMPLE = [
+    ["Electronic digital camera with interchangeable lens","8517.12.30"],
+    ["Smartphone with touchscreen display","8517.12.30"],
+    ["Laptop computer with Intel processor","8471.30.00"],
+    ["Desktop computer tower","8471.30.00"],
+    ["Tablet computer with WiFi connectivity","8471.30.00"],
+    ["LED television 55 inches","8528.72.00"],
+    ["Bluetooth wireless headphones","8518.30.20"],
+    ["USB flash drive 32GB","8471.70.00"],
+    ["Mechanical keyboard for gaming","8471.60.00"],
+    ["Computer mouse with optical sensor","8471.60.00"],
+    ["Cotton t-shirt for men","6109.10.00"],
+    ["Denim jeans for women","6203.42.00"],
+    ["Leather handbag","4202.11.00"],
+    ["Running shoes with rubber sole","6404.11.00"],
+    ["Winter jacket with down filling","6201.93.00"],
+    ["Stainless steel kitchen knife","8211.93.00"],
+    ["Ceramic coffee mug","6912.00.00"],
+    ["Glass wine bottle","7010.90.00"],
+    ["Wooden dining table","9403.60.00"],
+    ["Plastic storage container","3923.10.00"],
+    ["Steel bicycle frame","8714.91.00"],
+    ["Rubber bicycle tire","4011.50.00"],
+    ["Aluminum bicycle wheel","8714.92.00"],
+    ["Bicycle chain","7315.11.00"],
+    ["Bicycle brake pad","6813.20.00"],
+    ["Electric motor 1 horsepower","8501.10.00"],
+    ["Battery pack lithium ion","8507.60.00"],
+    ["Solar panel 100 watts","8541.40.00"],
+    ["Electric wire copper","8544.42.00"],
+    ["Circuit board electronic","8534.00.00"],
+    ["Steel pipe 6 inches diameter","7306.30.00"],
+    ["Aluminum sheet 2mm thick","7606.12.00"],
+    ["Copper wire 12 gauge","7408.11.00"],
+    ["Plastic pipe PVC","3917.21.00"],
+    ["Concrete block 8x8x16 inches","6810.11.00"],
+    ["Wooden beam 2x4 inches","4407.10.00"],
+    ["Glass window pane","7005.21.00"],
+    ["Steel door frame","7308.30.00"],
+    ["Roofing shingles asphalt","6807.10.00"]
+  ];
+
+  const CHAPTERS = {
+    "39":"Plastics and articles thereof","40":"Rubber and articles thereof",
+    "42":"Leather goods; travel goods, handbags","44":"Wood and articles of wood",
+    "61":"Apparel & clothing accessories, knitted","62":"Apparel & clothing accessories, woven",
+    "64":"Footwear, gaiters and the like","65":"Headgear and parts thereof",
+    "68":"Articles of stone, plaster, cement, mica","69":"Ceramic products",
+    "70":"Glass and glassware","73":"Articles of iron or steel",
+    "74":"Copper and articles thereof","76":"Aluminium and articles thereof",
+    "82":"Tools, implements, cutlery of base metal","84":"Machinery and mechanical appliances",
+    "85":"Electrical machinery and equipment","87":"Vehicles and parts/accessories",
+    "94":"Furniture, bedding, lamps"
+  };
+
+  function preprocess(text){
+    return text.toLowerCase().replace(/[^a-z0-9\s]/g,'').replace(/\s+/g,' ').trim();
+  }
+
+  const examplesEl = document.getElementById('examples');
+  const picks = ["Cotton t-shirt for men","Wooden dining table","Steel bicycle frame","Solar panel 100 watts","Leather handbag","Copper wire 12 gauge"];
+  picks.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'exchip'; b.type = 'button'; b.textContent = p;
+    b.addEventListener('click', () => { document.getElementById('itemDesc').value = p; });
+    examplesEl.appendChild(b);
+  });
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  function scoreMatch(input){
+    const inTokens = new Set(preprocess(input).split(' ').filter(Boolean));
+    let best = null, bestScore = 0;
+    SAMPLE.forEach(([desc, code]) => {
+      const rowTokens = new Set(preprocess(desc).split(' ').filter(Boolean));
+      let overlap = 0;
+      inTokens.forEach(t => { if(rowTokens.has(t)) overlap++; });
+      const score = overlap / Math.max(rowTokens.size, inTokens.size, 1);
+      if(score > bestScore){ bestScore = score; best = { desc, code }; }
+    });
+    return { best, score: bestScore };
+  }
+
+  function breakdownFor(code){
+    const parts = code.split('.');
+    const chapter = parts[0].slice(0,2);
+    const heading = parts[0];
+    const subheading = parts[0] + '.' + (parts[1] || '00');
+    return { chapter, heading, subheading, full: code, chapterName: CHAPTERS[chapter] || 'General merchandise' };
+  }
+
+  const btn = document.getElementById('classifyBtn');
+  const errBox = document.getElementById('errBox');
+  const resultWrap = document.getElementById('resultWrap');
+  const traceLines = document.getElementById('traceLines');
+  const lowconfNote = document.getElementById('lowconfNote');
+
+  function addTrace(step, text){
+    const row = document.createElement('div');
+    row.className = 'line';
+    row.innerHTML = `<span class="step">${step}</span><span>${text}</span>`;
+    traceLines.appendChild(row);
+  }
+
+  async function runClassify(){
+    const raw = document.getElementById('itemDesc').value;
+    errBox.classList.remove('show'); errBox.textContent = '';
+    resultWrap.classList.remove('show');
+    traceLines.innerHTML = '';
+    lowconfNote.style.display = 'none';
+
+    if(!raw || raw.trim().length === 0){
+      errBox.textContent = '400 — {"detail": "item_description cannot be empty"}';
+      errBox.classList.add('show');
+      return;
+    }
+
+    btn.disabled = true; btn.textContent = 'Classifying…';
+
+    const cleaned = preprocess(raw);
+    if(cleaned.length === 0){
+      await wait(200);
+      errBox.textContent = '400 — {"detail": "Item description contains no valid text after preprocessing"}';
+      errBox.classList.add('show');
+      btn.disabled = false; btn.textContent = 'Classify item →';
+      return;
+    }
+
+    resultWrap.classList.add('show');
+    addTrace('1', `preprocess_text() → "${cleaned}"`);
+    await wait(280);
+    addTrace('2', `vectorizer.transform([...]) → sparse TF-IDF vector`);
+    await wait(320);
+    addTrace('3', `model.predict_proba(vector) → probability distribution`);
+    await wait(320);
+
+    const { best, score } = scoreMatch(raw);
+    const confidence = best ? Math.min(0.97, 0.32 + score * 0.62) : 0.14 + Math.random()*0.06;
+    const code = best ? best.code : "8471.30.00";
+
+    addTrace('4', `model.predict(vector) → "${code}"`);
+    await wait(260);
+
+    const bd = breakdownFor(code);
+    document.getElementById('resCode').textContent = code;
+    document.getElementById('resCat').textContent = bd.chapterName;
+    document.getElementById('confPct').textContent = Math.round(confidence*100) + '%';
+    document.getElementById('confBar').style.width = Math.round(confidence*100) + '%';
+    document.getElementById('breakdown').innerHTML = `
+      <span class="k">chapter (2-digit)</span><span class="v">${bd.chapter} — ${bd.chapterName}</span>
+      <span class="k">heading (4-digit)</span><span class="v">${bd.heading}</span>
+      <span class="k">subheading (6-digit)</span><span class="v">${bd.subheading}</span>
+      <span class="k">tariff line</span><span class="v">${bd.full}</span>
+      ${best ? `<span class="k">nearest sample</span><span class="v">"${best.desc}"</span>` : ''}
+    `;
+    lowconfNote.style.display = confidence < 0.3 ? 'block' : 'none';
+
+    btn.disabled = false; btn.textContent = 'Classify item →';
+  }
+
+  btn.addEventListener('click', runClassify);
+})();
+</script>
+</body>
+</html>

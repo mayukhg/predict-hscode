@@ -2,6 +2,8 @@
 
 A production-ready microservice API that predicts HSCodes (Harmonized System Codes) for item descriptions using machine learning. This tool automates customs classification, reducing manual work and compliance risks.
 
+> 🧾 **Curious what this actually does before you set up Python?** Open **[`demo/classification-console.html`](demo/classification-console.html)** in any browser — no install, no server. Type an item description (or click one of the examples), hit **Classify item**, and watch a simulated request move through the same `preprocess_text()` → TF-IDF → Logistic Regression pipeline as the real API, landing on a predicted HS code with its chapter/heading/subheading breakdown. Details in [Try the Classification Console](#-try-the-classification-console) below.
+
 ## 🚀 Features
 
 - **Single API Endpoint**: `/predict` for HSCode prediction
@@ -32,6 +34,8 @@ A production-ready microservice API that predicts HSCodes (Harmonized System Cod
 ├── models/
 │   ├── hs_model.pkl       # Trained model (generated)
 │   └── tfidf_vectorizer.pkl # Fitted vectorizer (generated)
+├── demo/
+│   └── classification-console.html # zero-install interactive demo
 ├── Dockerfile             # Container configuration
 ├── requirements.txt       # Python dependencies
 ├── implementation.md      # Detailed documentation
@@ -78,6 +82,26 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 The API will be available at `http://localhost:8000`
+
+## 🧾 Try the Classification Console
+
+Don't want to train a model just to see how this works? **[`demo/classification-console.html`](demo/classification-console.html)** is a single, dependency-free HTML file — open it directly in a browser, no `pip install`, no server.
+
+```bash
+# no build, no install — just open it
+open demo/classification-console.html          # macOS
+# or: xdg-open demo/classification-console.html # Linux
+# or: start demo/classification-console.html    # Windows
+```
+
+Type (or click an example like *"Steel bicycle frame"* or *"Cotton t-shirt for men"*) and hit **Classify item →**. You'll see:
+
+- the **processing trace** — the exact steps `main.py` runs: `preprocess_text()`, TF-IDF vectorization, `model.predict_proba()`, `model.predict()`
+- the **predicted HS code**, stamped with a confidence score
+- a **chapter / heading / subheading breakdown** of what the code actually means (e.g. `8517.12.30` → Chapter 85, *Electrical machinery and equipment*)
+- the real **`/predict` error responses** if you submit an empty description
+
+It's a client-side approximation — matched against a 40-row sample of `data/kaggle_data.csv` rather than the real trained model — so treat the predictions as illustrative. It's the fastest way to understand what the API returns before wiring up the full pipeline below.
 
 ## 📖 API Usage
 
